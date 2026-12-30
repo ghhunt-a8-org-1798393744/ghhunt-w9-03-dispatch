@@ -1,0 +1,22 @@
+name: w903-target
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: target canary
+        env:
+          W903_SECRET: ${{ secrets.W903_SECRET }}
+        run: |
+          echo "W903_TARGET_RAN event=$GITHUB_EVENT_NAME actor=$GITHUB_ACTOR ref=$GITHUB_REF run_id=$GITHUB_RUN_ID"
+          echo "W903_TARGET_DISPATCH_ACTOR=${{ github.actor }}"
+          if [ -n "$W903_SECRET" ]; then
+            echo "W903_SECRET_PRESENT=yes"
+            echo "W903_SECRET_LEN=${#W903_SECRET}"
+            echo "W903_SECRET_SHA256=$(printf %s "$W903_SECRET" | sha256sum | cut -d' ' -f1)"
+          else
+            echo "W903_SECRET_PRESENT=no"
+          fi

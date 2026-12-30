@@ -1,0 +1,26 @@
+name: w903-prt-dispatch
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+permissions:
+  actions: write
+  contents: read
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: token repo permissions
+        run: |
+          curl -sS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY" > /tmp/repo.json
+          python3 -c "import json;d=json.load(open('/tmp/repo.json'));print('W903_PRT_REPO_PERMS', d.get('permissions'))"
+      - name: dispatch via GITHUB_TOKEN
+        run: |
+          echo "W903_PRT_EVENT=$GITHUB_EVENT_NAME head_sha=$GITHUB_SHA"
+          code=$(curl -sS -o /tmp/dispatch.out -w "%{http_code}" -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" -H "X-GitHub-Api-Version: 2022-11-28" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/workflows/w903-target.yml/dispatches" -d '{"ref":"main"}')
+          echo "W903_PRT_DISPATCH_HTTP=$code"
+          echo "W903_PRT_DISPATCH_BODY=$(cat /tmp/dispatch.out)"
+          sleep 5
+          curl -sS -H "Authorization: Bearer $GH_TOKEN" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/runs?event=workflow_dispatch&per_page=5" > /tmp/runs.json
+          python3 -c "import json;d=json.load(open('/tmp/runs.json'));print('W903_PRT_WORKFLOW_DISPATCH_RUNS_TOTAL', d.get('total_count'));[print('W903_PRT_RUN', r['id'], r['name'], r['event'], r['status'], r['conclusion'], (r.get('actor') or {}).get('login')) for r in d.get('workflow_runs',[])]"
